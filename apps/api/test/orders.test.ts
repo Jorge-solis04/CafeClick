@@ -101,6 +101,51 @@ test('customers place orders priced by PostgreSQL, not by the client', async (co
   assert.equal(rows[0]?.total, '162.50')
 })
 
+test('orders and their lines persist with the prices charged when they were placed', async (context) => {
+  if (!databaseUrl) {
+    context.skip('Set TEST_DATABASE_URL to a local PostgreSQL instance')
+    return
+  }
+
+  const { baseUrl, client, loginAs } = await startOrdersApp(context, databaseUrl)
+  const customerToken = await loginAs(customer)
+  const kitchenToken = await loginAs(kitchen)
+
+  const original = await placeOrder(baseUrl, customerToken, [
+    { productId: americanoId, quantity: 2 },
+    { productId: croissantId, quantity: 1 },
+  ])
+  assert.equal(original.total, '120.00')
+
+  const { rows: lines } = await client.query<{ product_id: number, quantity: number, unit_price: string }>(
+    'SELECT product_id, quantity, unit_price FROM order_items WHERE order_id = $1 ORDER BY product_id',
+    [original.id],
+  )
+  assert.deepEqual(lines, [
+    { product_id: americanoId, quantity: 2, unit_price: '42.50' },
+    { product_id: croissantId, quantity: 1, unit_price: '35.00' },
+  ])
+
+  await client.query('UPDATE products SET price = $1 WHERE id = $2', ['50.00', americanoId])
+
+  for (const token of [customerToken, kitchenToken]) {
+    const response = await listOrders(baseUrl, token)
+    const { orders } = await response.json() as { orders: OrderView[] }
+    const listed = orders.find((order) => order.id === original.id)
+    assert.equal(listed?.total, '120.00')
+    assert.deepEqual(listed?.items.map((item) => item.unitPrice), ['42.50', '35.00'])
+  }
+
+  const repriced = await placeOrder(baseUrl, customerToken, [{ productId: americanoId, quantity: 2 }])
+  assert.equal(repriced.total, '100.00')
+  assert.equal(repriced.items[0]?.unitPrice, '50.00')
+
+  const { rows: totals } = await client.query<{ id: number, total: string }>(
+    'SELECT id, total FROM orders ORDER BY id',
+  )
+  assert.deepEqual(totals, [{ id: original.id, total: '120.00' }, { id: repriced.id, total: '100.00' }])
+})
+
 test('invalid carts and unknown products are rejected without saving anything', async (context) => {
   if (!databaseUrl) {
     context.skip('Set TEST_DATABASE_URL to a local PostgreSQL instance')
@@ -253,4 +298,49 @@ test('status updates reject unknown orders and unknown statuses', async (context
   const unknownStatus = await advance(baseUrl, kitchenToken, order.id, 'cancelled')
   assert.equal(unknownStatus.status, 400)
   assert.equal((await unknownStatus.json() as ErrorBody).error.code, 'invalid_request')
+})
+
+test('delivered orders stay in the customer history across sessions and cannot change again', async (context) => {
+  if (!databaseUrl) {
+    context.skip('Set TEST_DATABASE_URL to a local PostgreSQL instance')
+    return
+  }
+
+  const { baseUrl, client, loginAs } = await startOrdersApp(context, databaseUrl)
+  const customerToken = await loginAs(customer)
+  const kitchenToken = await loginAs(kitchen)
+  const order = await placeOrder(baseUrl, customerToken, [{ productId: croissantId, quantity: 2 }])
+
+  for (const status of ['preparing', 'ready', 'delivered']) {
+    assert.equal((await advance(baseUrl, kitchenToken, order.id, status)).status, 200)
+  }
+
+  const logout = await fetchWithTimeout(`${baseUrl}/api/auth/logout`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${customerToken}` },
+  })
+  assert.equal(logout.status, 204)
+
+  const newToken = await loginAs(customer)
+  const response = await listOrders(baseUrl, newToken)
+  const { orders } = await response.json() as { orders: OrderView[] }
+  assert.equal(orders.length, 1)
+  assert.equal(orders[0]?.id, order.id)
+  assert.equal(orders[0]?.status, 'delivered')
+  assert.equal(orders[0]?.version, 4)
+  assert.equal(orders[0]?.total, order.total)
+  assert.deepEqual(orders[0]?.items, order.items)
+
+  const customerChange = await advance(baseUrl, newToken, order.id, 'pending')
+  assert.equal(customerChange.status, 403)
+
+  const kitchenChange = await advance(baseUrl, kitchenToken, order.id, 'delivered')
+  assert.equal(kitchenChange.status, 409)
+  assert.equal((await kitchenChange.json() as ErrorBody).error.code, 'invalid_transition')
+
+  const { rows } = await client.query<{ status: string, version: number }>(
+    'SELECT status, version FROM orders WHERE id = $1',
+    [order.id],
+  )
+  assert.deepEqual(rows[0], { status: 'delivered', version: 4 })
 })

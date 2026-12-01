@@ -1,6 +1,6 @@
-# Contrato inicial de la API
+# Contrato de la API
 
-La API de desarrollo escucha en `http://localhost:3001`. La ruta `GET /` responde con `200` y `{"message":"CaféClick API is running"}`. Las rutas de negocio de este documento son el contrato para CC-02, CC-07, CC-08 y CC-11.
+La API de desarrollo escucha en `http://localhost:3001`. La ruta `GET /` responde con `200` y `{"message":"CaféClick API is running"}`. Este documento es el contrato final de las rutas REST y del stream SSE construidos en CC-02, CC-07, CC-08 y CC-11. Al final se indica qué pruebas verifican cada parte.
 
 ## Rutas
 
@@ -65,7 +65,7 @@ Para confirmar un pedido, envía un arreglo de productos y cantidades. La API us
 
 Cada producto aparece una sola vez por pedido, con una cantidad entera entre 1 y 50, y un pedido admite hasta 50 productos distintos. Cualquier total, precio u otro campo que envíe la interfaz se ignora. La API recalcula el total y guarda el pedido y sus renglones en una sola transacción, así que un pedido rechazado no deja datos a medias.
 
-La creación y la actualización devuelven el pedido completo. El listado usa la misma representación para cada pedido.
+La creación y la actualización devuelven el pedido completo. El listado usa la misma representación para cada pedido, dentro de `{"orders":[...]}`.
 
 ```json
 {
@@ -80,13 +80,38 @@ La creación y la actualización devuelven el pedido completo. El listado usa la
 }
 ```
 
+### Precios históricos
+
+Cada renglón guarda en `order_items.unit_price` el precio que tenía el producto al confirmar el pedido, y `orders.total` guarda el total cobrado. Si después cambia el precio en el catálogo, los pedidos anteriores conservan su precio y su total, y solo los pedidos nuevos usan el precio nuevo. El nombre de cada renglón, en cambio, se lee del catálogo actual: si se renombra un producto, los pedidos anteriores muestran el nombre nuevo. Un producto que ya aparece en algún pedido no se puede borrar, porque `order_items` lo referencia.
+
+### Listado e historial
+
+El cliente recibe todos sus pedidos, incluidos los entregados, así que el listado también es su historial. Los pedidos se guardan en PostgreSQL y no dependen de la sesión: al cerrar sesión y volver a entrar, el cliente recibe los mismos pedidos. Cocina deja de ver un pedido en cuanto pasa a `delivered`.
+
+### Cambios de estado
+
 Para avanzar un pedido pendiente, cocina envía `{"status":"preparing"}` a `PATCH /api/orders/12/status`. La API usa `pending → preparing → ready → delivered`. La interfaz los muestra como pendiente, preparación, listo y entregado. Cada solicitud puede avanzar un solo estado y suma `1` a `version`. `delivered` es definitivo. El avance es atómico: si dos personas de cocina avanzan el mismo pedido al mismo tiempo, solo una solicitud se aplica y la otra recibe `409`. Las respuestas de pedidos llevan `Cache-Control: no-store`.
+
+```http
+PATCH /api/orders/12/status
+Authorization: Bearer <token-de-cocina>
+Content-Type: application/json
+
+{"status":"preparing"}
+```
+
+La respuesta es `200` con el pedido actualizado (`"status":"preparing"`, `"version":2`). Un cliente que intenta cambiar un estado recibe `403`, aunque el pedido sea suyo. Intentar saltar un paso, regresar a un estado anterior o modificar un pedido entregado devuelve `409` con `invalid_transition`.
 
 ## Eventos en tiempo real (SSE)
 
 Para abrir una conexión `EventSource` sin poner el token de sesión en la URL:
 
 1. Solicita un ticket en `POST /api/orders/stream-ticket` con `Authorization: Bearer <token>`. El ticket es opaco, dura 60 segundos y se invalida en cuanto se usa una vez.
+
+   ```json
+   { "ticket": "f3J9q2Lw8dXk0bVn5RzTmA", "expiresAt": "2026-11-14T18:31:00.000Z" }
+   ```
+
 2. Abre `GET /api/orders/stream?ticket=<ticket>`. El servidor asocia la suscripción al usuario y rol verificados del ticket, mantiene viva la conexión con comentarios `: keep-alive` y retira al suscriptor al desconectarse.
 
 Los eventos se emiten solo después de confirmar el cambio en PostgreSQL:
@@ -99,6 +124,18 @@ id: 12-2
 event: order.status.updated
 data: {"id":12,"status":"preparing","version":2,"createdAt":"2026-11-14T18:30:00.000Z","total":"85.00","items":[{"productId":1,"name":"Café americano","quantity":2,"unitPrice":"42.50"}]}
 ```
+
+Cada evento lleva el pedido completo con la misma forma que la API REST. El `id` del evento es `<id del pedido>-<version>`. Otro cliente no recibe eventos de pedidos ajenos, y un cliente no recibe `order.created`, ni siquiera de sus propios pedidos: los obtiene con la respuesta de `POST /api/orders`.
+
+### Reconexión
+
+El servidor no guarda los eventos ya enviados ni atiende `Last-Event-ID`. Un ticket usado tampoco sirve para reconectar. Cuando se cae la conexión, el cliente debe:
+
+1. Pedir un ticket nuevo y abrir otra vez el stream.
+2. Volver a consultar `GET /api/orders` para recuperar lo que cambió mientras estaba desconectado.
+3. Ignorar cualquier pedido cuya `version` sea menor o igual a la que ya tiene, para no reemplazar datos nuevos con viejos.
+
+La web aplica estos pasos con esperas crecientes entre intentos, de 1 a 15 segundos.
 
 ## Errores
 
@@ -117,3 +154,33 @@ data: {"id":12,"status":"preparing","version":2,"createdAt":"2026-11-14T18:30:00
 | `409` | El cambio de estado no corresponde al siguiente paso o el pedido ya fue entregado (`invalid_transition`). |
 | `500` | Error inesperado, por ejemplo si PostgreSQL deja de responder durante una consulta. El código es `internal_error`. |
 | `503` | La comprobación de PostgreSQL en `/api/health` falló. El código es `database_unavailable`. |
+
+### Errores por ruta
+
+| Ruta | Errores posibles |
+| --- | --- |
+| `POST /api/auth/login` | `400 invalid_request`, `401 invalid_credentials` |
+| `GET /api/auth/session`, `POST /api/auth/logout` | `401 unauthorized`, `401 session_expired` |
+| `POST /api/orders` | `400 invalid_order`, `400 unknown_product`, `400 invalid_request`, `401`, `403 forbidden` (cocina) |
+| `GET /api/orders` | `401` |
+| `PATCH /api/orders/:id/status` | `400 invalid_request`, `401`, `403 forbidden` (cliente), `404 order_not_found`, `409 invalid_transition` |
+| `POST /api/orders/stream-ticket` | `401` |
+| `GET /api/orders/stream` | `401 invalid_stream_ticket` |
+
+Cualquier ruta que consulte PostgreSQL puede devolver `500 internal_error` si la base deja de responder.
+
+## Cómo se verifica
+
+Las pruebas de `apps/api/test/` corren en CI con un PostgreSQL aislado: cada prueba crea su propia base, aplica las migraciones y la borra al terminar.
+
+| Regla | Prueba |
+| --- | --- |
+| Totales calculados con precios del servidor | `orders.test.ts` · *customers place orders priced by PostgreSQL, not by the client* |
+| Pedido y renglones guardados, precios históricos conservados | `orders.test.ts` · *orders and their lines persist with the prices charged when they were placed* |
+| Carritos inválidos rechazados sin guardar nada | `orders.test.ts` · *invalid carts and unknown products are rejected without saving anything* |
+| Cada cliente ve solo sus pedidos | `orders.test.ts` · *customers only see their own orders, newest first* |
+| Clientes no pueden cambiar estados | `orders.test.ts` · *order routes require a session and the right role* |
+| Secuencia de estados y rechazo tras la entrega | `orders.test.ts` · *kitchen sees open orders oldest first and advances them one step at a time* y *delivered orders stay in the customer history across sessions and cannot change again* |
+| Cambios simultáneos aplicados una sola vez | `orders.test.ts` · *concurrent status updates only apply once* |
+| Eventos solo para suscriptores autorizados | `orders-sse.test.ts` · *SSE stream enforces one-time tickets and routes post-commit order events with customer isolation* |
+| Restricciones de la base y migraciones repetibles | `migrations.test.ts` |
