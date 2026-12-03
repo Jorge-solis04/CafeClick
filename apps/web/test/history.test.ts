@@ -4,6 +4,7 @@ import type { Product } from '../app/types/catalog.ts'
 import type { Order } from '../app/types/order.ts'
 import {
   buildReorderPlan,
+  formatOrderTime,
   groupOrdersByDay,
   maximumReorderQuantity,
   orderDayLabel,
@@ -84,4 +85,10 @@ test('buildReorderPlan uses today\'s menu and reports products that are gone', (
 
   const bigOrder = makeOrder({ items: [{ productId: 2, name: 'Croissant', quantity: 80, unitPrice: '35.00' }] })
   assert.equal(buildReorderPlan(bigOrder, [croissant]).lines[0]?.quantity, maximumReorderQuantity)
+})
+
+test('history tickets show the time each order was placed', () => {
+  assert.equal(formatOrderTime('2026-12-03T15:05:00Z', 'America/Mexico_City').replace(/\s/g, ' '), '9:05 a.m.')
+  assert.equal(formatOrderTime('2026-12-03T22:40:00Z', 'America/Mexico_City').replace(/\s/g, ' '), '4:40 p.m.')
+  assert.equal(formatOrderTime('not a date'), '')
 })

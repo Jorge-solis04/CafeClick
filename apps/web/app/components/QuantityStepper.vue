@@ -24,14 +24,14 @@ const decrementLabel = computed(() => props.quantity === 1 ? `Quitar ${props.lab
 
 <template>
   <div
-    class="inline-flex h-8 w-26 items-center justify-between rounded-md border"
+    class="inline-flex h-8 w-26 items-center justify-between rounded-md border pointer-coarse:h-11 pointer-coarse:w-32"
     :class="toneClasses"
     role="group"
     :aria-label="`Cantidad de ${label}`"
   >
     <button
       type="button"
-      class="grid h-full w-8 place-items-center rounded-l-md text-base leading-none"
+      class="grid h-full w-8 place-items-center rounded-l-md pointer-coarse:w-11 pointer-coarse:text-lg text-base leading-none"
       :class="buttonHoverClass"
       :aria-label="decrementLabel"
       @click="emit('decrement')"
@@ -43,7 +43,7 @@ const decrementLabel = computed(() => props.quantity === 1 ? `Quitar ${props.lab
     </output>
     <button
       type="button"
-      class="grid h-full w-8 place-items-center rounded-r-md text-base leading-none disabled:cursor-not-allowed disabled:opacity-40"
+      class="grid h-full w-8 place-items-center rounded-r-md pointer-coarse:w-11 pointer-coarse:text-lg text-base leading-none disabled:cursor-not-allowed disabled:opacity-40"
       :class="buttonHoverClass"
       :disabled="!canIncrement"
       :aria-label="`Agregar otro ${label}`"

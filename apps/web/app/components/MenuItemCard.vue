@@ -46,7 +46,7 @@ const artClasses = computed(() => props.product.category === 'drinks'
         <button
           v-if="!inCart"
           type="button"
-          class="flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-leaf-soft text-sm font-semibold text-leaf-strong hover:bg-leaf hover:text-white"
+          class="flex h-9 w-full items-center pointer-coarse:h-11 justify-center gap-1.5 rounded-md bg-leaf-soft text-sm font-semibold text-leaf-strong hover:bg-leaf hover:text-white"
           :aria-label="`Agregar ${product.name}`"
           @click="cart.add(product)"
         >
@@ -55,7 +55,7 @@ const artClasses = computed(() => props.product.category === 'drinks'
         </button>
         <QuantityStepper
           v-else
-          class="h-9! w-full!"
+          class="h-9! w-full! pointer-coarse:h-11!"
           :quantity="quantity"
           :label="product.name"
           :can-increment="cart.canIncrement(product.id)"

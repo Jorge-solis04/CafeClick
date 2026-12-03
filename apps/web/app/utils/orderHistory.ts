@@ -53,6 +53,16 @@ export function orderDayLabel(date: Date, now: Date, timeZone?: string) {
   return capitalize(formatter.format(date))
 }
 
+export function formatOrderTime(createdAt: string, timeZone?: string) {
+  const date = new Date(createdAt)
+
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+
+  return new Intl.DateTimeFormat('es-MX', { timeZone, hour: 'numeric', minute: '2-digit' }).format(date)
+}
+
 // Keeps the incoming order (newest first) and starts a new group whenever the day changes.
 export function groupOrdersByDay(orders: Order[], now: Date, timeZone?: string): OrderDayGroup[] {
   const groups: OrderDayGroup[] = []

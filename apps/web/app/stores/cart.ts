@@ -10,6 +10,12 @@ import { parseStoredCart, type StoredCartLine } from '~/utils/storedCart'
 
 export type CartLine = StoredCartLine
 
+export type ReorderNotice = {
+  orderId: number
+  itemCount: number
+  merged: boolean
+}
+
 const cartStorageKey = 'cafeclick.cart'
 
 function readStoredCart() {
@@ -34,6 +40,8 @@ function writeStoredCart(lines: CartLine[]) {
 
 export const useCartStore = defineStore('cart', () => {
   const lines = ref<CartLine[]>(readStoredCart())
+  // Shown once on the menu after "Volver a pedir", so the customer knows what changed in the cart.
+  const reorderNotice = ref<ReorderNotice | null>(null)
 
   watch(lines, writeStoredCart, { deep: true })
 
@@ -103,5 +111,5 @@ export const useCartStore = defineStore('cart', () => {
     lines.value = []
   }
 
-  return { lines, itemCount, subtotalCents, quantityOf, canIncrement, add, addQuantity, decrement, remove, clear }
+  return { lines, reorderNotice, itemCount, subtotalCents, quantityOf, canIncrement, add, addQuantity, decrement, remove, clear }
 })

@@ -63,9 +63,14 @@ async function reorder(order: Order) {
       return
     }
 
+    const merged = cart.itemCount > 0
+    const countBefore = cart.itemCount
+
     for (const line of plan.lines) {
       cart.addQuantity(line.product, line.quantity)
     }
+
+    cart.reorderNotice = { orderId: order.id, itemCount: cart.itemCount - countBefore, merged }
 
     if (plan.missing.length > 0) {
       setNote(order.id, {

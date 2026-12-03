@@ -3,6 +3,8 @@ import { useSessionStore } from '~/stores/session'
 
 const session = useSessionStore()
 const route = useRoute()
+// The kitchen board is wider than the customer pages; the header follows so both line up.
+const headerWidthClass = computed(() => (route.path === '/cocina' ? 'max-w-7xl' : 'max-w-6xl'))
 
 useOrderStream()
 
@@ -15,7 +17,7 @@ async function logout() {
 <template>
   <div class="min-h-dvh">
     <header class="border-b border-line">
-      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
+      <div class="mx-auto flex items-center justify-between gap-4 px-5 py-4 sm:px-8" :class="headerWidthClass">
         <NuxtLink
           :to="session.user ? homePathFor(session.user.role) : '/'"
           class="font-display text-2xl font-bold tracking-tight font-stretch-semi-condensed"

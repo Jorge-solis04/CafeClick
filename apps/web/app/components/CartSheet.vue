@@ -8,6 +8,8 @@ function open() {
   dialog.value?.showModal()
 }
 
+defineExpose({ open })
+
 function close() {
   dialog.value?.close()
 }
@@ -60,7 +62,7 @@ watch(() => cart.itemCount, (itemCount) => {
       <div class="flex justify-end">
         <button
           type="button"
-          class="-mr-2 rounded-md px-2 py-1 text-sm font-medium text-muted hover:text-ink"
+          class="-mr-2 rounded-md px-3 py-2 text-sm font-medium text-muted hover:text-ink pointer-coarse:py-3"
           @click="close"
         >
           Cerrar

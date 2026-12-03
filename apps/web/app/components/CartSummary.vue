@@ -8,6 +8,18 @@ const checkout = useCheckoutStore()
 const session = useSessionStore()
 const route = useRoute()
 const headingId = useId()
+const confirmingClear = ref(false)
+
+function clearCart() {
+  cart.clear()
+  confirmingClear.value = false
+}
+
+watch(() => cart.itemCount, (itemCount) => {
+  if (itemCount === 0) {
+    confirmingClear.value = false
+  }
+})
 </script>
 
 <template>
@@ -22,14 +34,42 @@ const headingId = useId()
         </p>
       </div>
       <button
-        v-if="cart.itemCount"
+        v-if="cart.itemCount && !confirmingClear"
         type="button"
-        class="text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline"
+        class="-mr-2 -mt-1 rounded-md px-2 py-1.5 text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline pointer-coarse:py-2.5"
         :disabled="checkout.isSubmitting"
-        @click="cart.clear()"
+        @click="confirmingClear = true"
       >
         Vaciar
       </button>
+    </div>
+
+    <div
+      v-if="cart.itemCount && confirmingClear"
+      role="group"
+      aria-label="Confirmar vaciar el carrito"
+      class="mt-3 rounded-md border border-marigold bg-marigold-soft p-3"
+    >
+      <p class="text-sm font-semibold">
+        {{ cart.itemCount === 1 ? '¿Quitar el producto del carrito?' : `¿Quitar los ${cart.itemCount} productos del carrito?` }}
+      </p>
+      <div class="mt-2 flex gap-2">
+        <button
+          type="button"
+          class="h-9 rounded-md bg-ink px-3 text-sm font-semibold text-paper hover:bg-ink/85 pointer-coarse:h-11"
+          :disabled="checkout.isSubmitting"
+          @click="clearCart"
+        >
+          Sí, vaciar
+        </button>
+        <button
+          type="button"
+          class="h-9 rounded-md px-3 text-sm font-semibold text-ink hover:bg-marigold/25 pointer-coarse:h-11"
+          @click="confirmingClear = false"
+        >
+          Cancelar
+        </button>
+      </div>
     </div>
 
     <p v-if="!cart.itemCount" class="mt-3 text-sm leading-relaxed text-muted">

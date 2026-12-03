@@ -15,10 +15,15 @@ const emit = defineEmits<{
 <template>
   <article class="ticket-shadow" :aria-labelledby="`history-order-${order.id}`">
     <div class="ticket-edge bg-surface px-5 pt-4 pb-6">
-      <div class="flex items-baseline justify-between gap-4">
-        <h4 :id="`history-order-${order.id}`" class="font-display text-xl font-semibold tracking-tight tabular-nums">
-          Folio #{{ order.id }}
-        </h4>
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h4 :id="`history-order-${order.id}`" class="font-display text-xl font-semibold tracking-tight tabular-nums">
+            Folio #{{ order.id }}
+          </h4>
+          <p class="text-sm text-muted tabular-nums">
+            <time :datetime="order.createdAt">{{ formatOrderTime(order.createdAt) }}</time>
+          </p>
+        </div>
         <span class="rounded-full bg-leaf-soft px-2.5 py-0.5 text-xs font-semibold text-leaf-strong">
           {{ orderStatusLabel(order.status) }}
         </span>
@@ -36,7 +41,7 @@ const emit = defineEmits<{
           type="button"
           :disabled="busy"
           :aria-busy="busy"
-          class="h-9 rounded-md border border-leaf px-3 text-sm font-semibold text-leaf-strong hover:bg-leaf hover:text-white disabled:cursor-wait disabled:opacity-60"
+          class="h-9 rounded-md border border-leaf px-3 pointer-coarse:h-11 text-sm font-semibold text-leaf-strong hover:bg-leaf hover:text-white disabled:cursor-wait disabled:opacity-60"
           @click="emit('reorder')"
         >
           {{ busy ? 'Agregando…' : 'Volver a pedir' }}
