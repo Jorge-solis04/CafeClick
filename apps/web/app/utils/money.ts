@@ -16,3 +16,7 @@ export function formatPrice(price: string) {
 export function formatItemCount(count: number) {
   return count === 1 ? '1 producto' : `${count} productos`
 }
+
+export function formatOptionCount(count: number) {
+  return count === 1 ? '1 opción' : `${count} opciones`
+}
