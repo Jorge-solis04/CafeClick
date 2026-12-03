@@ -3,8 +3,10 @@ const props = withDefaults(defineProps<{
   quantity: number
   label: string
   tone?: 'highlight' | 'neutral'
+  canIncrement?: boolean
 }>(), {
   tone: 'highlight',
+  canIncrement: true,
 })
 
 const emit = defineEmits<{
@@ -41,9 +43,11 @@ const decrementLabel = computed(() => props.quantity === 1 ? `Quitar ${props.lab
     </output>
     <button
       type="button"
-      class="grid h-full w-8 place-items-center rounded-r-md text-base leading-none"
+      class="grid h-full w-8 place-items-center rounded-r-md text-base leading-none disabled:cursor-not-allowed disabled:opacity-40"
       :class="buttonHoverClass"
+      :disabled="!canIncrement"
       :aria-label="`Agregar otro ${label}`"
+      :title="canIncrement ? undefined : 'Llegaste al máximo de 50 por producto'"
       @click="emit('increment')"
     >
       +

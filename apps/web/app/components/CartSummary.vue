@@ -54,6 +54,7 @@ const headingId = useId()
               tone="neutral"
               :quantity="line.quantity"
               :label="line.product.name"
+              :can-increment="cart.canIncrement(line.product.id)"
               @increment="cart.add(line.product)"
               @decrement="cart.decrement(line.product.id)"
             />

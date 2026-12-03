@@ -3,6 +3,9 @@ import { computed, ref, watch } from 'vue'
 import type { Product } from '~/types/catalog'
 import { priceToCents } from '~/utils/money'
 import { maximumReorderQuantity } from '~/utils/orderHistory'
+
+// The API accepts up to 50 units per product, so the cart never goes past that.
+export const maximumLineQuantity = maximumReorderQuantity
 import { parseStoredCart, type StoredCartLine } from '~/utils/storedCart'
 
 export type CartLine = StoredCartLine
@@ -52,7 +55,8 @@ export const useCartStore = defineStore('cart', () => {
     const line = findLine(product.id)
 
     if (line) {
-      line.quantity += 1
+      line.product = product
+      line.quantity = Math.min(line.quantity + 1, maximumLineQuantity)
       return
     }
 
@@ -63,11 +67,17 @@ export const useCartStore = defineStore('cart', () => {
     const line = findLine(product.id)
 
     if (line) {
-      line.quantity = Math.min(line.quantity + quantity, maximumReorderQuantity)
+      // Keep the menu's current price, not the one stored when the line was first added.
+      line.product = product
+      line.quantity = Math.min(line.quantity + quantity, maximumLineQuantity)
       return
     }
 
-    lines.value.push({ product, quantity: Math.min(quantity, maximumReorderQuantity) })
+    lines.value.push({ product, quantity: Math.min(quantity, maximumLineQuantity) })
+  }
+
+  function canIncrement(productId: number) {
+    return quantityOf(productId) < maximumLineQuantity
   }
 
   function decrement(productId: number) {
@@ -93,5 +103,5 @@ export const useCartStore = defineStore('cart', () => {
     lines.value = []
   }
 
-  return { lines, itemCount, subtotalCents, quantityOf, add, addQuantity, decrement, remove, clear }
+  return { lines, itemCount, subtotalCents, quantityOf, canIncrement, add, addQuantity, decrement, remove, clear }
 })

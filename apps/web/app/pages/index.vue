@@ -5,36 +5,70 @@ definePageMeta({ allowedRoles: ['customer'], allowGuests: true })
 
 const { products, status, load } = useCatalog()
 const menuSections = computed(() => groupProductsByCategory(products.value))
-const placeholderNameWidths = ['11rem', '8rem', '13rem', '9.5rem', '12rem', '7rem']
+const placeholderCards = 6
 
 onMounted(load)
 </script>
 
 <template>
-  <div class="mx-auto grid max-w-6xl gap-x-16 px-5 pt-10 pb-56 sm:px-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pt-14 lg:pb-36">
-    <section aria-labelledby="menu-heading">
-      <h1 id="menu-heading" class="font-display text-4xl font-semibold tracking-tight font-stretch-semi-condensed sm:text-5xl">
-        Menú
-      </h1>
-      <p class="mt-3 max-w-prose text-muted">
-        Elige lo que quieras y revisa tu pedido antes de confirmarlo.
-      </p>
+  <div class="mx-auto grid max-w-6xl gap-x-12 px-5 pt-8 pb-56 sm:px-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pt-12 lg:pb-36">
+    <section aria-labelledby="menu-heading" class="min-w-0">
+      <div class="relative overflow-hidden rounded-2xl bg-ink px-6 py-7 text-paper sm:px-8 sm:py-9">
+        <ProductIllustration
+          glyph="coffee"
+          class="pointer-events-none absolute -right-6 -bottom-8 hidden size-52 text-marigold opacity-25 sm:block"
+        />
+        <p class="text-sm font-semibold tracking-wide text-marigold uppercase">
+          Cafetería universitaria
+        </p>
+        <h1 id="menu-heading" class="mt-1 font-display text-4xl font-semibold tracking-tight font-stretch-semi-condensed sm:text-5xl">
+          Menú
+        </h1>
+        <p class="relative mt-2 max-w-md text-paper/80">
+          Elige lo que quieras, revisa tu pedido y confírmalo. Te avisamos cuando esté listo para recoger.
+        </p>
+      </div>
 
-      <div class="mt-8">
-        <ul v-if="status === 'loading'" aria-busy="true" class="-my-3">
+      <nav
+        v-if="status === 'ready' && menuSections.length > 1"
+        aria-label="Categorías del menú"
+        class="sticky top-0 z-[5] -mx-5 mt-6 bg-paper/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8"
+      >
+        <ul class="flex gap-2 overflow-x-auto">
+          <li v-for="section in menuSections" :key="section.key">
+            <a
+              :href="`#menu-section-${section.key}`"
+              class="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-semibold whitespace-nowrap hover:border-leaf hover:text-leaf-strong"
+            >
+              <ProductIllustration
+                :glyph="section.key === 'drinks' ? 'coffee' : 'pastry'"
+                class="size-5"
+                :class="section.key === 'drinks' ? 'text-roast' : 'text-leaf'"
+              />
+              {{ section.title ?? 'Productos' }}
+              <span class="font-normal text-muted tabular-nums">{{ section.products.length }}</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="mt-6">
+        <ul
+          v-if="status === 'loading'"
+          aria-busy="true"
+          class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+        >
           <li class="sr-only">Cargando el menú…</li>
           <li
-            v-for="width in placeholderNameWidths"
-            :key="width"
+            v-for="index in placeholderCards"
+            :key="index"
             aria-hidden="true"
-            class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-2.5 sm:gap-x-8"
+            class="overflow-hidden rounded-xl border border-line bg-surface"
           >
-            <div class="flex items-center">
-              <span class="h-5 rounded-sm bg-ink/10" :style="{ width }" />
-              <span class="mx-3 flex-1" />
-              <span class="h-4 w-14 rounded-sm bg-ink/10" />
-            </div>
-            <span class="h-8 w-26 rounded-md bg-ink/5" />
+            <span class="block h-24 animate-pulse bg-ink/5 sm:h-32" />
+            <span class="m-3 block h-4 w-3/4 rounded-sm bg-ink/10 sm:m-4" />
+            <span class="mx-3 block h-4 w-1/3 rounded-sm bg-ink/5 sm:mx-4" />
+            <span class="m-3 block h-9 rounded-md bg-ink/5 sm:m-4" />
           </li>
         </ul>
 
@@ -61,18 +95,22 @@ onMounted(load)
         <div v-else class="space-y-10">
           <section
             v-for="section in menuSections"
+            :id="`menu-section-${section.key}`"
             :key="section.key"
-            :aria-labelledby="section.title ? `menu-section-${section.key}` : undefined"
+            class="scroll-mt-20"
+            :aria-labelledby="section.title ? `menu-section-title-${section.key}` : undefined"
           >
-            <h2
-              v-if="section.title"
-              :id="`menu-section-${section.key}`"
-              class="border-b border-ink/80 pb-2 font-display text-2xl font-semibold tracking-tight font-stretch-semi-condensed"
-            >
-              {{ section.title }}
-            </h2>
-            <ul :class="section.title ? 'mt-2' : '-my-3'">
-              <MenuItemRow v-for="product in section.products" :key="product.id" :product="product" />
+            <div v-if="section.title" class="mb-4 flex items-baseline justify-between gap-4 border-b border-ink/80 pb-2">
+              <h2
+                :id="`menu-section-title-${section.key}`"
+                class="font-display text-2xl font-semibold tracking-tight font-stretch-semi-condensed"
+              >
+                {{ section.title }}
+              </h2>
+              <span class="text-sm text-muted">{{ formatOptionCount(section.products.length) }}</span>
+            </div>
+            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+              <MenuItemCard v-for="product in section.products" :key="product.id" :product="product" />
             </ul>
           </section>
         </div>
@@ -80,7 +118,7 @@ onMounted(load)
     </section>
 
     <aside class="hidden lg:block">
-      <div class="sticky top-6 rounded-lg border border-line bg-surface p-5">
+      <div class="sticky top-6 rounded-xl border border-line bg-surface p-5 shadow-sm">
         <CartSummary />
       </div>
     </aside>
