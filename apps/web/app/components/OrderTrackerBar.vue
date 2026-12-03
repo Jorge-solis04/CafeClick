@@ -9,6 +9,9 @@ const order = computed(() => {
   const active = ordersStore.activeCustomerOrder
   return active && active.status !== 'delivered' ? active : null
 })
+const otherActiveCount = computed(() => (
+  ordersStore.orders.filter((candidate) => candidate.status !== 'delivered').length - 1
+))
 const steps = computed(() => (order.value ? orderProgressSteps(order.value.status).slice(0, 3) : []))
 const isReady = computed(() => order.value?.status === 'ready')
 </script>
@@ -31,7 +34,7 @@ const isReady = computed(() => order.value?.status === 'ready')
               {{ customerStatusTitle(order.status) }}
             </span>
             <span class="mt-0.5 block truncate text-sm opacity-80">
-              Folio #{{ order.id }}
+              Folio #{{ order.id }}<template v-if="otherActiveCount > 0"> · y {{ otherActiveCount }} {{ otherActiveCount === 1 ? 'pedido más' : 'pedidos más' }}</template>
             </span>
           </span>
           <span class="shrink-0 text-sm font-semibold underline-offset-4">Ver seguimiento</span>

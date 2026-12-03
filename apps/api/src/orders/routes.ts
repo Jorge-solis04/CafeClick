@@ -20,6 +20,7 @@ export function createOrdersRouter(database: NodePgDatabase, eventHub: OrderEven
   router.post('/stream-ticket', controller.createStreamTicket)
   router.post('/', requireRole('customer'), express.json({ limit: orderBodyLimit }), controller.create)
   router.get('/', controller.list)
+  router.get('/history', requireRole('kitchen'), controller.history)
   router.patch('/:id/status', requireRole('kitchen'), express.json({ limit: orderBodyLimit }), controller.advanceStatus)
 
   return router

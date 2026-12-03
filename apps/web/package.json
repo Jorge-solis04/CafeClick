@@ -10,6 +10,8 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
+    "@iconify-json/lucide": "^1.2.163",
+    "@nuxt/ui": "^4.13.1",
     "@pinia/nuxt": "^1.0.3",
     "@tailwindcss/vite": "^4.3.5",
     "nuxt": "^4.6.4",

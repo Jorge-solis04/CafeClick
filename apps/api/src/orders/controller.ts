@@ -47,6 +47,11 @@ export function createOrdersController(service: OrdersService, eventHub: OrderEv
     response.json({ orders })
   }
 
+  const history: RequestHandler = async (_request, response) => {
+    const orders = await service.listDeliveredOrders()
+    response.json({ orders })
+  }
+
   const advanceStatus = async (request: Request<{ id: string }>, response: Parameters<RequestHandler>[1]) => {
     const orderId = parseOrderId(request.params.id)
 
@@ -82,6 +87,7 @@ export function createOrdersController(service: OrdersService, eventHub: OrderEv
     createStreamTicket,
     create,
     list,
+    history,
     advanceStatus,
   }
 }

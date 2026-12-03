@@ -55,6 +55,15 @@ export function createOrdersRepository(database: NodePgDatabase) {
         .orderBy(asc(orders.createdAt), asc(orders.id))
     },
 
+    findDeliveredForKitchen(limit: number): Promise<OrderRow[]> {
+      return database
+        .select(orderColumns)
+        .from(orders)
+        .where(eq(orders.status, 'delivered'))
+        .orderBy(desc(orders.createdAt), desc(orders.id))
+        .limit(limit)
+    },
+
     findByUser(userId: number): Promise<OrderRow[]> {
       return database
         .select(orderColumns)

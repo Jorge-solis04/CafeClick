@@ -38,7 +38,7 @@ test('health and catalog routes read real PostgreSQL data', async (context) => {
   assert.equal(catalogResponse.status, 200)
   const { products } = await catalogResponse.json() as { products: { id: number; name: string; price: string; category: string }[] }
 
-  assert.equal(products.length, 10)
+  assert.equal(products.length, 20)
   assert.equal(new Set(products.map((product) => product.name)).size, products.length)
   assert.deepEqual(products.map((product) => product.id), [...products.map((product) => product.id)].sort((left, right) => left - right))
   for (const product of products) {
@@ -50,9 +50,10 @@ test('health and catalog routes read real PostgreSQL data', async (context) => {
     { id: products[0]?.id, name: 'Café americano', price: '42.50', category: 'drinks' },
     { id: products[1]?.id, name: 'Café de olla', price: '38.00', category: 'drinks' },
   ])
-  assert.equal(products.at(-1)?.name, 'Sándwich de jamón y queso')
+  assert.equal(products[9]?.name, 'Sándwich de jamón y queso')
+  assert.equal(products.at(-1)?.name, 'Torta de chilaquiles')
   assert.equal(products.at(-1)?.category, 'food')
-  assert.equal(products.filter((product) => product.category === 'drinks').length, 6)
+  assert.equal(products.filter((product) => product.category === 'drinks').length, 12)
 })
 
 test('demo account seed stores hashed passwords and can be rerun', async (context) => {

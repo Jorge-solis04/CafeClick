@@ -3,7 +3,14 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   compatibilityDate: '2026-11-14',
   ssr: false,
-  modules: ['@pinia/nuxt'],
+  modules: ['@nuxt/ui', '@pinia/nuxt'],
+  ui: {
+    fonts: false,
+    colorMode: false,
+  },
+  icon: {
+    clientBundle: { scan: true },
+  },
   css: ['~/assets/css/main.css'],
   vite: {
     plugins: [tailwindcss()],

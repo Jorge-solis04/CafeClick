@@ -2,9 +2,19 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import type { Product } from '~/types/catalog'
 import { priceToCents } from '~/utils/money'
+import { maximumReorderQuantity } from '~/utils/orderHistory'
+
+// The API accepts up to 50 units per product, so the cart never goes past that.
+export const maximumLineQuantity = maximumReorderQuantity
 import { parseStoredCart, type StoredCartLine } from '~/utils/storedCart'
 
 export type CartLine = StoredCartLine
+
+export type ReorderNotice = {
+  orderId: number
+  itemCount: number
+  merged: boolean
+}
 
 const cartStorageKey = 'cafeclick.cart'
 
@@ -30,6 +40,8 @@ function writeStoredCart(lines: CartLine[]) {
 
 export const useCartStore = defineStore('cart', () => {
   const lines = ref<CartLine[]>(readStoredCart())
+  // Shown once on the menu after "Volver a pedir", so the customer knows what changed in the cart.
+  const reorderNotice = ref<ReorderNotice | null>(null)
 
   watch(lines, writeStoredCart, { deep: true })
 
@@ -51,11 +63,29 @@ export const useCartStore = defineStore('cart', () => {
     const line = findLine(product.id)
 
     if (line) {
-      line.quantity += 1
+      line.product = product
+      line.quantity = Math.min(line.quantity + 1, maximumLineQuantity)
       return
     }
 
     lines.value.push({ product, quantity: 1 })
+  }
+
+  function addQuantity(product: Product, quantity: number) {
+    const line = findLine(product.id)
+
+    if (line) {
+      // Keep the menu's current price, not the one stored when the line was first added.
+      line.product = product
+      line.quantity = Math.min(line.quantity + quantity, maximumLineQuantity)
+      return
+    }
+
+    lines.value.push({ product, quantity: Math.min(quantity, maximumLineQuantity) })
+  }
+
+  function canIncrement(productId: number) {
+    return quantityOf(productId) < maximumLineQuantity
   }
 
   function decrement(productId: number) {
@@ -81,5 +111,5 @@ export const useCartStore = defineStore('cart', () => {
     lines.value = []
   }
 
-  return { lines, itemCount, subtotalCents, quantityOf, add, decrement, remove, clear }
+  return { lines, reorderNotice, itemCount, subtotalCents, quantityOf, canIncrement, add, addQuantity, decrement, remove, clear }
 })

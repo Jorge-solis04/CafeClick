@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import type { OrderStatus } from '~/types/order'
+import type { OrderProgressStep } from '~/utils/orderStatus'
 
 const props = defineProps<{
   status: OrderStatus
 }>()
 
 const steps = computed(() => orderProgressSteps(props.status))
+
+const fillClasses: Record<OrderProgressStep['state'], string> = {
+  done: 'w-full bg-leaf',
+  current: 'w-1/2 bg-leaf motion-safe:animate-pulse',
+  upcoming: 'w-0 bg-leaf',
+}
 </script>
 
 <template>
@@ -16,13 +23,14 @@ const steps = computed(() => orderProgressSteps(props.status))
       :aria-current="step.state === 'current' ? 'step' : undefined"
       class="min-w-0"
     >
+      <span class="block h-1.5 overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
+        <span
+          class="block h-full rounded-full transition-[width] duration-700 ease-out"
+          :class="fillClasses[step.state]"
+        />
+      </span>
       <span
-        class="block h-1.5 rounded-full"
-        :class="step.state === 'upcoming' ? 'bg-ink/10' : 'bg-leaf'"
-        aria-hidden="true"
-      />
-      <span
-        class="mt-2 block text-xs leading-tight"
+        class="mt-2 block text-xs leading-tight transition-colors duration-500"
         :class="step.state === 'current' ? 'font-semibold text-ink' : 'text-muted'"
       >
         {{ step.label }}

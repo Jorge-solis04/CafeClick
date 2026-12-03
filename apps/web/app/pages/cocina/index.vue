@@ -119,7 +119,12 @@ onBeforeUnmount(() => {
         </p>
       </div>
 
-      <StreamStatusBadge :state="ordersStore.connectionState" />
+      <div class="flex items-center gap-3">
+        <StreamStatusBadge :state="ordersStore.connectionState" />
+        <UButton to="/cocina/historial" icon="i-lucide-history" color="neutral" variant="outline">
+          Historial
+        </UButton>
+      </div>
     </div>
 
     <div
