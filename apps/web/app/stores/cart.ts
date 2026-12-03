@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import type { Product } from '~/types/catalog'
 import { priceToCents } from '~/utils/money'
+import { maximumReorderQuantity } from '~/utils/orderHistory'
 import { parseStoredCart, type StoredCartLine } from '~/utils/storedCart'
 
 export type CartLine = StoredCartLine
@@ -58,6 +59,17 @@ export const useCartStore = defineStore('cart', () => {
     lines.value.push({ product, quantity: 1 })
   }
 
+  function addQuantity(product: Product, quantity: number) {
+    const line = findLine(product.id)
+
+    if (line) {
+      line.quantity = Math.min(line.quantity + quantity, maximumReorderQuantity)
+      return
+    }
+
+    lines.value.push({ product, quantity: Math.min(quantity, maximumReorderQuantity) })
+  }
+
   function decrement(productId: number) {
     const line = findLine(productId)
 
@@ -81,5 +93,5 @@ export const useCartStore = defineStore('cart', () => {
     lines.value = []
   }
 
-  return { lines, itemCount, subtotalCents, quantityOf, add, decrement, remove, clear }
+  return { lines, itemCount, subtotalCents, quantityOf, add, addQuantity, decrement, remove, clear }
 })

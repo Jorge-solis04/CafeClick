@@ -33,7 +33,7 @@ const dotClasses: Record<OrderStatus, string> = {
       :class="dotClasses[activeOrder.status]"
       aria-hidden="true"
     />
-    <span>Seguimiento</span>
+    <span>Tus pedidos</span>
     <span v-if="activeOrder" class="hidden font-normal text-muted tabular-nums sm:inline">
       #{{ activeOrder.id }} · {{ orderStatusLabel(activeOrder.status) }}
     </span>
