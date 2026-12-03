@@ -13,6 +13,7 @@ La API de desarrollo escucha en `http://localhost:3001`. La ruta `GET /` respond
 | `POST /api/auth/logout` | Cliente o cocina | `204` y la sesión deja de ser válida. |
 | `POST /api/orders` | Cliente | `201` con `{"order":{...}}`, estado inicial `pending` y `version: 1`. |
 | `GET /api/orders` | Cliente o cocina | `200` con `{"orders":[...]}`. El cliente recibe solo sus pedidos, de más reciente a más antiguo. Cocina recibe los pedidos que aún no se entregan, de más antiguo a más reciente, para atender primero al que lleva más tiempo esperando. |
+| `GET /api/orders/history` | Cocina | `200` con `{"orders":[...]}`: los 100 pedidos entregados más recientes de todos los clientes, de más reciente a más antiguo. |
 | `PATCH /api/orders/:id/status` | Cocina | `200` con `{"order":{...}}` después de aplicar la transición e incrementar `version`. |
 | `POST /api/orders/stream-ticket` | Cliente o cocina | `201` con `{"ticket":"...","expiresAt":"..."}` de vida corta y un solo uso para abrir el stream SSE. |
 | `GET /api/orders/stream?ticket=...` | Ticket SSE válido | `200` (`text/event-stream`) con eventos en tiempo real vinculados al usuario y rol del ticket consumido. |
@@ -86,7 +87,7 @@ Cada renglón guarda en `order_items.unit_price` el precio que tenía el product
 
 ### Listado e historial
 
-El cliente recibe todos sus pedidos, incluidos los entregados, así que el listado también es su historial. Los pedidos se guardan en PostgreSQL y no dependen de la sesión: al cerrar sesión y volver a entrar, el cliente recibe los mismos pedidos. Cocina deja de ver un pedido en cuanto pasa a `delivered`.
+El cliente recibe todos sus pedidos, incluidos los entregados, así que el listado también es su historial. Los pedidos se guardan en PostgreSQL y no dependen de la sesión: al cerrar sesión y volver a entrar, el cliente recibe los mismos pedidos. Cocina deja de ver un pedido en `GET /api/orders` en cuanto pasa a `delivered`; desde ese momento aparece en `GET /api/orders/history`, que devuelve solo los 100 entregados más recientes.
 
 ### Cambios de estado
 
@@ -163,6 +164,7 @@ La web aplica estos pasos con esperas crecientes entre intentos, de 1 a 15 segun
 | `GET /api/auth/session`, `POST /api/auth/logout` | `401 unauthorized`, `401 session_expired` |
 | `POST /api/orders` | `400 invalid_order`, `400 unknown_product`, `400 invalid_request`, `401`, `403 forbidden` (cocina) |
 | `GET /api/orders` | `401` |
+| `GET /api/orders/history` | `401`, `403 forbidden` (cliente) |
 | `PATCH /api/orders/:id/status` | `400 invalid_request`, `401`, `403 forbidden` (cliente), `404 order_not_found`, `409 invalid_transition` |
 | `POST /api/orders/stream-ticket` | `401` |
 | `GET /api/orders/stream` | `401 invalid_stream_ticket` |
@@ -181,6 +183,7 @@ Las pruebas de `apps/api/test/` corren en CI con un PostgreSQL aislado: cada pru
 | Cada cliente ve solo sus pedidos | `orders.test.ts` · *customers only see their own orders, newest first* |
 | Clientes no pueden cambiar estados | `orders.test.ts` · *order routes require a session and the right role* |
 | Secuencia de estados y rechazo tras la entrega | `orders.test.ts` · *kitchen sees open orders oldest first and advances them one step at a time* y *delivered orders stay in the customer history across sessions and cannot change again* |
+| Historial de cocina con solo pedidos entregados | `orders.test.ts` · *kitchen history lists delivered orders newest first and is closed to customers* |
 | Cambios simultáneos aplicados una sola vez | `orders.test.ts` · *concurrent status updates only apply once* |
 | Eventos solo para suscriptores autorizados | `orders-sse.test.ts` · *SSE stream enforces one-time tickets and routes post-commit order events with customer isolation* |
 | Restricciones de la base y migraciones repetibles | `migrations.test.ts` |

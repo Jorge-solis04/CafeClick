@@ -24,31 +24,33 @@ watch(() => cart.itemCount, (itemCount) => {
 
 <template>
   <section :aria-labelledby="headingId">
-    <div class="flex items-start justify-between gap-4">
+    <div class="flex items-center justify-between gap-4">
       <div>
         <h2 :id="headingId" class="font-display text-xl leading-tight font-semibold">
           Tu pedido
         </h2>
-        <p v-if="cart.itemCount" class="mt-0.5 text-sm text-muted">
-          {{ formatItemCount(cart.itemCount) }}
+        <p class="text-sm text-muted">
+          {{ cart.itemCount ? formatItemCount(cart.itemCount) : 'Vacío por ahora' }}
         </p>
       </div>
-      <button
+      <UButton
         v-if="cart.itemCount && !confirmingClear"
-        type="button"
-        class="-mr-2 -mt-1 rounded-md px-2 py-1.5 text-sm font-medium text-muted underline-offset-4 hover:text-ink hover:underline pointer-coarse:py-2.5"
+        icon="i-lucide-trash-2"
+        color="neutral"
+        variant="ghost"
+        size="sm"
         :disabled="checkout.isSubmitting"
         @click="confirmingClear = true"
       >
         Vaciar
-      </button>
+      </UButton>
     </div>
 
     <div
       v-if="cart.itemCount && confirmingClear"
       role="group"
       aria-label="Confirmar vaciar el carrito"
-      class="mt-3 rounded-md border border-marigold bg-marigold-soft p-3"
+      class="mt-4 rounded-lg border border-marigold bg-marigold-soft p-3"
     >
       <p class="text-sm font-semibold">
         {{ cart.itemCount === 1 ? '¿Quitar el producto del carrito?' : `¿Quitar los ${cart.itemCount} productos del carrito?` }}
@@ -72,45 +74,62 @@ watch(() => cart.itemCount, (itemCount) => {
       </div>
     </div>
 
-    <p v-if="!cart.itemCount" class="mt-3 text-sm leading-relaxed text-muted">
-      Agrega productos del menú para armar tu pedido.
-    </p>
+    <div v-if="!cart.itemCount" class="mt-5 flex flex-col items-center rounded-xl border border-dashed border-line px-4 py-8 text-center">
+      <span class="grid size-16 place-items-center rounded-full bg-crema text-roast">
+        <ProductIllustration glyph="coffee" class="size-10" />
+      </span>
+      <p class="mt-3 font-semibold">
+        Tu carrito está vacío
+      </p>
+      <p class="mt-1 text-sm leading-relaxed text-muted">
+        Agrega productos del menú para armar tu pedido.
+      </p>
+    </div>
 
     <template v-else>
-      <ul class="mt-4 border-t border-line">
-        <li v-for="line in cart.lines" :key="line.product.id" class="border-b border-line py-3">
-          <div class="flex items-baseline justify-between gap-4">
-            <span class="leading-snug font-medium">{{ line.product.name }}</span>
-            <span class="shrink-0 font-medium tabular-nums">
-              {{ formatCents(priceToCents(line.product.price) * line.quantity) }}
-            </span>
-          </div>
-          <div class="mt-2 flex items-center justify-between gap-3">
-            <span v-if="line.quantity > 1" class="text-sm text-muted tabular-nums">
-              {{ formatPrice(line.product.price) }} c/u
-            </span>
-            <span v-else />
-            <QuantityStepper
-              tone="neutral"
-              :quantity="line.quantity"
-              :label="line.product.name"
-              :can-increment="cart.canIncrement(line.product.id)"
-              @increment="cart.add(line.product)"
-              @decrement="cart.decrement(line.product.id)"
-            />
+      <ul class="mt-4 divide-y divide-line border-y border-line">
+        <li v-for="line in cart.lines" :key="line.product.id" class="flex gap-3 py-3">
+          <span
+            class="grid size-12 shrink-0 place-items-center rounded-lg"
+            :class="productToneClasses[productArt(productGlyph(line.product)).tone].art"
+          >
+            <ProductIllustration :glyph="productGlyph(line.product)" class="size-8" />
+          </span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-baseline justify-between gap-3">
+              <span class="leading-snug font-medium">{{ line.product.name }}</span>
+              <span class="shrink-0 font-semibold tabular-nums">
+                {{ formatCents(priceToCents(line.product.price) * line.quantity) }}
+              </span>
+            </div>
+            <div class="mt-2 flex items-center justify-between gap-3">
+              <span class="text-sm text-muted tabular-nums">
+                {{ formatPrice(line.product.price) }} c/u
+              </span>
+              <QuantityStepper
+                tone="neutral"
+                :quantity="line.quantity"
+                :label="line.product.name"
+                :can-increment="cart.canIncrement(line.product.id)"
+                @increment="cart.add(line.product)"
+                @decrement="cart.decrement(line.product.id)"
+              />
+            </div>
           </div>
         </li>
       </ul>
 
-      <div class="mt-4 flex items-baseline justify-between gap-4">
-        <span class="text-sm font-semibold">Subtotal</span>
-        <span class="font-display text-2xl font-semibold tabular-nums">
-          {{ formatCents(cart.subtotalCents) }}
-        </span>
+      <div class="mt-4 rounded-xl bg-paper p-4">
+        <div class="flex items-baseline justify-between gap-4">
+          <span class="text-sm font-semibold">Subtotal</span>
+          <span class="font-display text-2xl font-semibold tabular-nums">
+            {{ formatCents(cart.subtotalCents) }}
+          </span>
+        </div>
+        <p class="mt-1 text-xs leading-relaxed text-muted">
+          Precio estimado. La cafetería confirma el total al recibir tu pedido.
+        </p>
       </div>
-      <p class="mt-1 text-xs leading-relaxed text-muted">
-        Precio estimado. La cafetería confirma el total al recibir tu pedido.
-      </p>
 
       <p
         v-if="checkout.errorMessage"
@@ -120,22 +139,27 @@ watch(() => cart.itemCount, (itemCount) => {
         {{ checkout.errorMessage }}
       </p>
 
-      <button
+      <UButton
         v-if="session.isAuthenticated"
-        type="button"
-        class="mt-5 h-11 w-full rounded-md bg-leaf font-semibold text-white hover:bg-leaf-strong disabled:cursor-wait disabled:bg-line disabled:text-muted"
-        :disabled="checkout.isSubmitting"
+        block
+        size="xl"
+        class="mt-4"
+        trailing-icon="i-lucide-arrow-right"
+        :loading="checkout.isSubmitting"
         @click="checkout.confirm()"
       >
         {{ checkout.isSubmitting ? 'Confirmando…' : 'Confirmar pedido' }}
-      </button>
+      </UButton>
       <template v-else>
-        <NuxtLink
+        <UButton
+          block
+          size="xl"
+          class="mt-4"
+          icon="i-lucide-log-in"
           :to="{ path: '/login', query: { redirect: route.fullPath } }"
-          class="mt-5 flex h-11 w-full items-center justify-center rounded-md bg-leaf font-semibold text-white hover:bg-leaf-strong"
         >
           Inicia sesión para confirmar
-        </NuxtLink>
+        </UButton>
         <p class="mt-2 text-center text-xs text-muted">
           Tu carrito se conserva mientras inicias sesión.
         </p>

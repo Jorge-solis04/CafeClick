@@ -344,3 +344,39 @@ test('delivered orders stay in the customer history across sessions and cannot c
   )
   assert.deepEqual(rows[0], { status: 'delivered', version: 4 })
 })
+
+test('kitchen history lists delivered orders newest first and is closed to customers', async (context) => {
+  if (!databaseUrl) {
+    context.skip('Set TEST_DATABASE_URL to a local PostgreSQL instance')
+    return
+  }
+
+  const { baseUrl, loginAs } = await startOrdersApp(context, databaseUrl)
+  const customerToken = await loginAs(customer)
+  const otherToken = await loginAs(otherCustomer)
+  const kitchenToken = await loginAs(kitchen)
+
+  const first = await placeOrder(baseUrl, customerToken, [{ productId: americanoId, quantity: 1 }])
+  const second = await placeOrder(baseUrl, otherToken, [{ productId: croissantId, quantity: 2 }])
+  const open = await placeOrder(baseUrl, customerToken, [{ productId: croissantId, quantity: 1 }])
+
+  for (const order of [first, second]) {
+    for (const status of ['preparing', 'ready', 'delivered']) {
+      assert.equal((await advance(baseUrl, kitchenToken, order.id, status)).status, 200)
+    }
+  }
+  assert.equal((await advance(baseUrl, kitchenToken, open.id, 'preparing')).status, 200)
+
+  const fetchHistory = (token: string) => fetchWithTimeout(`${baseUrl}/api/orders/history`, { headers: { Authorization: `Bearer ${token}` } })
+
+  const response = await fetchHistory(kitchenToken)
+  assert.equal(response.status, 200)
+  const { orders } = await response.json() as { orders: OrderView[] }
+  assert.deepEqual(orders.map((order) => order.id), [second.id, first.id])
+  assert.ok(orders.every((order) => order.status === 'delivered'))
+  assert.deepEqual(orders[0]?.items, second.items)
+
+  const customerResponse = await fetchHistory(customerToken)
+  assert.equal(customerResponse.status, 403)
+  assert.equal((await customerResponse.json() as ErrorBody).error.code, 'forbidden')
+})

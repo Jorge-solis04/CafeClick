@@ -15,6 +15,17 @@ const activeSectionKey = ref<string | null>(null)
 
 const reorderNotice = computed(() => cart.reorderNotice)
 
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  if (hour < 12) {
+    return { text: 'Buenos días', icon: 'i-lucide-sunrise' }
+  }
+  if (hour < 19) {
+    return { text: 'Buenas tardes', icon: 'i-lucide-sun' }
+  }
+  return { text: 'Buenas noches', icon: 'i-lucide-moon' }
+})
+
 function dismissReorderNotice() {
   cart.reorderNotice = null
 }
@@ -70,22 +81,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="mx-auto grid max-w-6xl gap-x-12 px-5 pt-8 pb-56 sm:px-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:pt-12 lg:pb-36">
+  <div class="mx-auto grid max-w-7xl gap-x-10 px-5 pt-6 pb-56 sm:px-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:pt-8 lg:pb-36 2xl:max-w-[96rem]">
     <section aria-labelledby="menu-heading" class="min-w-0">
-      <div class="relative overflow-hidden rounded-2xl bg-ink px-6 py-7 text-paper sm:px-8 sm:py-9">
-        <ProductIllustration
-          glyph="coffee"
-          class="pointer-events-none absolute -right-6 -bottom-8 hidden size-52 text-marigold opacity-25 sm:block"
-        />
-        <p class="text-sm font-semibold tracking-wide text-marigold uppercase">
-          Cafetería universitaria
-        </p>
-        <h1 id="menu-heading" class="mt-1 font-display text-4xl font-semibold tracking-tight font-stretch-semi-condensed sm:text-5xl">
-          Menú
+      <div>
+        <UBadge :icon="greeting.icon" color="neutral" variant="soft" size="md" class="rounded-full">
+          {{ greeting.text }}
+        </UBadge>
+        <h1 id="menu-heading" class="mt-3 font-display text-3xl font-semibold tracking-tight font-stretch-semi-condensed sm:text-4xl">
+          ¿Qué se te antoja hoy?
         </h1>
-        <p class="relative mt-2 max-w-md text-paper/80">
-          Elige lo que quieras, revisa tu pedido y confírmalo. Te avisamos cuando esté listo para recoger.
-        </p>
       </div>
 
       <div role="status" aria-live="polite">
@@ -135,7 +139,7 @@ onBeforeUnmount(() => {
         v-if="status === 'ready' && menuSections.length > 1"
         ref="categoryNav"
         aria-label="Categorías del menú"
-        class="sticky top-0 z-[5] -mx-5 mt-6 bg-paper/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8"
+        class="sticky top-16 z-[5] -mx-5 mt-6 bg-paper/90 px-5 py-3 backdrop-blur sm:-mx-8 sm:px-8"
       >
         <ul class="flex gap-2 overflow-x-auto">
           <li v-for="section in menuSections" :key="section.key">
@@ -165,20 +169,20 @@ onBeforeUnmount(() => {
         </ul>
       </nav>
 
-      <div class="mt-6">
+      <div class="@container mt-6">
         <ul
           v-if="status === 'loading'"
           aria-busy="true"
-          class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4"
+          class="grid grid-cols-2 gap-3 sm:gap-5 @2xl:grid-cols-3 @5xl:grid-cols-4"
         >
           <li class="sr-only">Cargando el menú…</li>
           <li
             v-for="index in placeholderCards"
             :key="index"
             aria-hidden="true"
-            class="overflow-hidden rounded-xl border border-line bg-surface"
+            class="overflow-hidden rounded-2xl border border-line bg-surface"
           >
-            <span class="block h-24 animate-pulse bg-ink/5 sm:h-32" />
+            <span class="block h-32 animate-pulse bg-ink/5 sm:h-40 xl:h-44" />
             <span class="m-3 block h-4 w-3/4 rounded-sm bg-ink/10 sm:m-4" />
             <span class="mx-3 block h-4 w-1/3 rounded-sm bg-ink/5 sm:mx-4" />
             <span class="m-3 block h-9 rounded-md bg-ink/5 sm:m-4" />
@@ -210,7 +214,7 @@ onBeforeUnmount(() => {
             v-for="section in menuSections"
             :id="`menu-section-${section.key}`"
             :key="section.key"
-            class="scroll-mt-20"
+            class="scroll-mt-36"
             :aria-labelledby="section.title ? `menu-section-title-${section.key}` : undefined"
           >
             <div v-if="section.title" class="mb-4 flex items-baseline justify-between gap-4 border-b border-ink/80 pb-2">
@@ -222,7 +226,7 @@ onBeforeUnmount(() => {
               </h2>
               <span class="text-sm text-muted">{{ formatOptionCount(section.products.length) }}</span>
             </div>
-            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
+            <ul class="grid grid-cols-2 gap-3 sm:gap-5 @2xl:grid-cols-3 @5xl:grid-cols-4">
               <MenuItemCard v-for="product in section.products" :key="product.id" :product="product" />
             </ul>
           </section>
@@ -231,7 +235,7 @@ onBeforeUnmount(() => {
     </section>
 
     <aside class="hidden lg:block">
-      <div class="sticky top-6 rounded-xl border border-line bg-surface p-5 shadow-sm">
+      <div class="sticky top-22 max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-5 shadow-sm">
         <CartSummary />
       </div>
     </aside>

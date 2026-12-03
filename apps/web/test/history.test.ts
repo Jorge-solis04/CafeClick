@@ -9,6 +9,7 @@ import {
   maximumReorderQuantity,
   orderDayLabel,
   splitCustomerOrders,
+  summarizeOrders,
 } from '../app/utils/orderHistory.ts'
 
 const timeZone = 'America/Mexico_City'
@@ -91,4 +92,15 @@ test('history tickets show the time each order was placed', () => {
   assert.equal(formatOrderTime('2026-12-03T15:05:00Z', 'America/Mexico_City').replace(/\s/g, ' '), '9:05 a.m.')
   assert.equal(formatOrderTime('2026-12-03T22:40:00Z', 'America/Mexico_City').replace(/\s/g, ' '), '4:40 p.m.')
   assert.equal(formatOrderTime('not a date'), '')
+})
+
+test('summarizeOrders counts orders and adds their totals in cents', () => {
+  const summary = summarizeOrders([
+    makeOrder({ id: 1, total: '42.50' }),
+    makeOrder({ id: 2, total: '0.10' }),
+    makeOrder({ id: 3, total: '65' }),
+  ])
+
+  assert.deepEqual(summary, { count: 3, totalCents: 10760 })
+  assert.deepEqual(summarizeOrders([]), { count: 0, totalCents: 0 })
 })

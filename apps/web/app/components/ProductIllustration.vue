@@ -23,6 +23,34 @@ defineProps<{
       <path d="M10 56h44" />
     </template>
 
+    <template v-else-if="glyph === 'clayPot'">
+      <path d="M38 5l-7 17M42 6l-7 17" />
+      <path d="M20 22h24" />
+      <path d="M22 22l1 5c-7 3-11 9-11 15a11 11 0 0 0 11 11h18a11 11 0 0 0 11-11c0-6-4-12-11-15l1-5" fill="currentColor" fill-opacity=".12" />
+      <path d="M52 33c6 0 7 9 0 11" />
+      <path d="M16 40h32" />
+      <path d="M22 46h2M31 46h2M40 46h2" />
+      <path d="M10 58h44" />
+    </template>
+
+    <template v-else-if="glyph === 'cappuccino'">
+      <path d="M24 8c-2 3 2 5 0 8M33 8c-2 3 2 5 0 8" />
+      <path d="M11 26h38v6a16 16 0 0 1-16 16h-6a16 16 0 0 1-16-16z" fill="currentColor" fill-opacity=".12" />
+      <ellipse cx="30" cy="26" rx="19" ry="4.5" fill="currentColor" fill-opacity=".25" />
+      <path d="M30 29.5c-3-2.5-5.5-.5-3.5 1.2M30 29.5c3-2.5 5.5-.5 3.5 1.2" />
+      <path d="M49 30h2a5 5 0 0 1 0 10h-4" />
+      <path d="M8 54c6 4 38 4 44 0" />
+    </template>
+
+    <template v-else-if="glyph === 'latte'">
+      <path d="M20 10h24l-3.5 43a4 4 0 0 1-4 3.5h-9a4 4 0 0 1-4-3.5z" fill="currentColor" fill-opacity=".12" />
+      <path d="M21 18h22" />
+      <path d="M22.5 30h19" />
+      <path d="M23.5 42h17" fill="none" />
+      <path d="M38 4l-4 22" />
+      <path d="M27 23h.01M33 36h.01M29 48h.01" stroke-width="3" />
+    </template>
+
     <template v-else-if="glyph === 'tea'">
       <path d="M30 8v12" />
       <rect x="26" y="20" width="8" height="8" rx="1" fill="currentColor" fill-opacity=".25" />
@@ -56,6 +84,20 @@ defineProps<{
       <path d="M10 34c4 3 8-3 12 0s8 3 12 0 8-3 12 0 6 2 8 0" />
       <path d="M10 40h44" />
       <path d="M8 46L32 54l24-8z" fill="currentColor" fill-opacity=".12" />
+    </template>
+
+    <template v-else-if="glyph === 'juice'">
+      <path d="M40 4l-6 14" />
+      <path d="M18 18h28l-4 36a4 4 0 0 1-4 3.5H26a4 4 0 0 1-4-3.5z" fill="currentColor" fill-opacity=".12" />
+      <path d="M19.5 30h25" />
+      <circle cx="46" cy="18" r="7" fill="currentColor" fill-opacity=".25" />
+      <path d="M46 11v14M39 18h14" />
+      <path d="M28 40h.01M36 46h.01M30 50h.01" stroke-width="3" />
+    </template>
+
+    <template v-else-if="glyph === 'cookie'">
+      <path d="M32 10a22 22 0 1 0 22 22 7 7 0 0 1-8-8 7 7 0 0 1-8-8 7 7 0 0 1-6-6z" fill="currentColor" fill-opacity=".12" />
+      <path d="M22 26h.01M30 38h.01M40 34h.01M24 42h.01M36 46h.01" stroke-width="4.5" />
     </template>
 
     <template v-else>

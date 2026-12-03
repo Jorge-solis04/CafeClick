@@ -6,6 +6,8 @@ import { createOrdersRepository, type OrdersRepository } from './repository.js'
 import type { AdvanceOrderResult, CreateOrderResult, OrderItemView, OrderRow, OrderView } from './types.js'
 import type { OrderStatus, RequestedOrderItem } from './validation.js'
 
+export const kitchenHistoryLimit = 100
+
 const requiredPreviousStatus: Record<OrderStatus, OrderStatus | null> = {
   pending: null,
   preparing: 'pending',
@@ -76,6 +78,10 @@ export function createOrdersService(database: NodePgDatabase, eventHub: OrderEve
         : await repo.findByUser(user.id)
 
       return attachItems(repo, rows)
+    },
+
+    async listDeliveredOrders(): Promise<OrderView[]> {
+      return attachItems(repo, await repo.findDeliveredForKitchen(kitchenHistoryLimit))
     },
 
     async advanceOrderStatus(orderId: number, nextStatus: OrderStatus): Promise<AdvanceOrderResult> {

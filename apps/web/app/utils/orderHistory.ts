@@ -1,5 +1,6 @@
 import type { Product } from '~/types/catalog'
 import type { Order } from '~/types/order'
+import { priceToCents } from './money.ts'
 
 export type OrderDayGroup = {
   key: string
@@ -61,6 +62,13 @@ export function formatOrderTime(createdAt: string, timeZone?: string) {
   }
 
   return new Intl.DateTimeFormat('es-MX', { timeZone, hour: 'numeric', minute: '2-digit' }).format(date)
+}
+
+export function summarizeOrders(orders: Order[]) {
+  return {
+    count: orders.length,
+    totalCents: orders.reduce((sum, order) => sum + priceToCents(order.total), 0),
+  }
 }
 
 // Keeps the incoming order (newest first) and starts a new group whenever the day changes.
