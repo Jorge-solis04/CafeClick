@@ -2,7 +2,7 @@
 
 CaféClick es un proyecto final de Cómputo en la Nube para gestionar pedidos de una cafetería universitaria. El cliente (estudiante) consulta el menú, arma un carrito, confirma el pedido y sigue su preparación. El dueño de la cafetería, desde el panel de cocina, recibe pedidos y actualiza su estado hasta la entrega.
 
-**Estado** · Nuxt muestra el catálogo de PostgreSQL a través de Express. El repositorio incluye el entorno local con Docker Compose y la configuración de GitHub Actions y Render.
+**Estado** · MVP completo y publicado. El cliente pide desde la web pública, cocina atiende el pedido en tiempo real con SSE y ambos consultan su historial. Las reglas de pedidos se prueban en CI contra PostgreSQL, y `main` se publica en Netlify y Render.
 
 ## Alcance del MVP
 
@@ -11,15 +11,17 @@ CaféClick es un proyecto final de Cómputo en la Nube para gestionar pedidos de
 - **Confirmación.** La API valida cantidades y productos, calcula el total con los precios de PostgreSQL y guarda el precio unitario aplicado a cada producto para conservar el total histórico.
 - **Seguimiento en tiempo real.** El servidor envía actualizaciones al navegador mediante Server-Sent Events (SSE). Cocina recibe los nuevos pedidos y el cliente ve los cambios de su pedido sin recargar la página.
 
-## Arquitectura prevista
+## Arquitectura
 
 | Componente | Tecnología y ejecución |
 | --- | --- |
 | Web (`apps/web/`) | Nuxt 4, Vue 3, TypeScript, Tailwind CSS y Pinia. Sitio estático en Netlify. |
 | API (`apps/api/`) | Node.js 22 y Express 5 con TypeScript. Expone operaciones REST para el catálogo y los pedidos, además del canal SSE. Render construye la imagen con `docker/api.Dockerfile`. |
-| Datos (`database/`) | PostgreSQL 17 con Drizzle ORM sobre `pg`. Las migraciones generadas se versionan en `database/migrations/` y los datos de demostración irán en `database/seeds/`. |
+| Datos (`database/`) | PostgreSQL 17 con Drizzle ORM sobre `pg`. Las migraciones generadas se versionan en `database/migrations/` y el catálogo de demostración está en `database/seeds/`. |
 | Entorno local | Docker Compose inicia la web, la API y PostgreSQL. Los dos proyectos comparten un workspace de pnpm y el archivo `pnpm-lock.yaml` en la raíz. |
-| Verificación y despliegue | El workflow de GitHub Actions define lint, verificación de tipos, pruebas y compilación. La configuración de Render publica la API desde `main` una vez conectado el repositorio. |
+| Verificación y despliegue | El workflow de GitHub Actions define lint, verificación de tipos, pruebas y compilación. Render publica la API desde `main` cuando pasan los checks y Netlify publica la web desde la misma rama. |
+
+El documento de [arquitectura](docs/architecture.md) explica cómo se conectan los servicios, el modelo de datos, el ciclo de un pedido, el tiempo real con SSE y el flujo de integración y despliegue.
 
 ## Flujo de ramas
 
@@ -125,6 +127,8 @@ curl -X POST http://localhost:3001/api/auth/login \
 - `/pedido` reúne los pedidos del cliente. Arriba aparecen todos los pedidos en curso con su estado, el avance por etapas y el total confirmado. Abajo está el historial de pedidos entregados, del más reciente al más antiguo y agrupado por día, con productos y total. «Volver a pedir» agrega esos productos al carrito con los precios actuales del menú y avisa si alguno ya no está disponible. La vista distingue la carga, el error con opción de reintentar y la cuenta sin pedidos, y se puede abrir directamente desde la URL publicada: sin sesión, pide iniciar sesión y luego regresa a ella.
 - `/cocina` muestra al personal de cocina cada pedido como una comanda, repartidos en tres columnas: por preparar, en preparación y listos para entregar. En cada columna, el que lleva más tiempo esperando va primero. Cada comanda muestra el folio, la hora, los minutos de espera, los productos con su cantidad y un botón para avanzar el pedido. El botón se bloquea mientras se guarda el cambio, y marcar un pedido como entregado pide un segundo clic porque no se puede deshacer. Si otra pantalla ya avanzó el pedido, la lista se actualiza y la comanda explica qué pasó. Cuando llega un pedido nuevo, aparece un aviso y la comanda queda resaltada durante un minuto o hasta que se empieza a preparar.
 
+- `/cocina/historial` muestra a cocina los pedidos ya entregados, agrupados por día, con un resumen de pedidos e ingresos y búsqueda por folio o producto. Los obtiene de `GET /api/orders/history`.
+
 Cada vista revisa el rol. Una cuenta de cliente que abre `/cocina` vuelve al menú, y una de cocina que abre `/pedido` vuelve al panel. La API también rechaza con `403` los cambios de estado hechos con una sesión de cliente y solo devuelve a cada cliente sus propios pedidos.
 
 Para verificarlo con dos sesiones, abre la web en una ventana normal con la cuenta de cliente y en una ventana privada con la de cocina. Confirma un pedido como cliente, avánzalo hasta `entregado` desde cocina y comprueba que `/pedido` cambia de etapa sin recargar.
@@ -133,14 +137,24 @@ Con PostgreSQL disponible, `pnpm dev:api` lee `DATABASE_URL` del `.env` raíz. `
 
 Para cambiar el esquema, edita `apps/api/src/database/schema.ts` y ejecuta `pnpm --filter @cafeclick/api db:generate --name describe_change`. Revisa y versiona el SQL y los metadatos que genere Drizzle en `database/migrations/`. `db:migrate` aplica únicamente archivos pendientes. Si `DATABASE_DIR` está definida, usa `migrations/` dentro de esa ruta.
 
-Para comprobar las migraciones, usa la instancia local de Docker. La prueba crea y elimina una base temporal con el usuario de desarrollo:
+Para correr las pruebas de integración, usa la instancia local de Docker. Cada prueba crea y elimina su propia base temporal con el usuario de desarrollo:
 
 ```bash
-TEST_DATABASE_URL='postgresql://cafeclick:local-demo@127.0.0.1:55432/cafeclick' \
-  pnpm --filter @cafeclick/api exec tsx --test test/migrations.test.ts test/catalog.test.ts test/auth.test.ts
+TEST_DATABASE_URL='postgresql://cafeclick:local-demo@127.0.0.1:55432/cafeclick' pnpm test
 ```
 
-`test/catalog.test.ts` comprueba `/api/health`, `/api/products` y los dos seeds sobre una base temporal. `test/auth.test.ts` comprueba el inicio de sesión, las sesiones expiradas o revocadas y el acceso por rol.
+Sin `TEST_DATABASE_URL`, las pruebas que necesitan PostgreSQL se omiten y el resto se ejecuta. En CI, GitHub Actions las corre contra un servicio PostgreSQL 17.
+
+| Archivo | Qué comprueba |
+| --- | --- |
+| `apps/api/test/migrations.test.ts` | Restricciones del esquema y migraciones que se pueden repetir |
+| `apps/api/test/catalog.test.ts` | `/api/health`, `/api/products` y los dos seeds |
+| `apps/api/test/auth.test.ts` | Inicio de sesión, sesiones expiradas o revocadas y acceso por rol |
+| `apps/api/test/orders.test.ts` | Precios del servidor, precios históricos, listado propio, roles, secuencia de estados, historial y concurrencia |
+| `apps/api/test/orders-sse.test.ts` | Tickets de un solo uso, eventos después del commit y aislamiento entre clientes |
+| `apps/web/test/*.test.ts` | Carrito, progreso de estados, tiempo de espera, historial agrupado por día y «Volver a pedir» |
+
+La tabla «Cómo se verifica» del [contrato de la API](docs/api.md#cómo-se-verifica) liga cada regla de negocio con su prueba.
 
 La [guía de despliegue](CafeClick-guia-de-despliegue.md#2-docker-y-docker-compose) incluye la verificación desde un clon limpio, la comprobación del volumen y los pasos para publicar la API en Render.
 
@@ -177,13 +191,17 @@ npx serve apps/web/dist
 
 La demo final debe crear un pedido desde la web pública, comprobar que se guardó en PostgreSQL, llevarlo a `entregado` desde cocina y verificar el historial y el total confirmado. La entrega incluye los enlaces públicos, la documentación de arquitectura y API, el backlog, las evidencias de pruebas y los enlaces a PR, revisiones, CI y despliegues.
 
-**Equipo.** Jorge (`Jorge-solis04`) y Fer (`FerGParra02`). Cada quien documentará sus aportes al código, al menos dos PR sustantivos y una revisión técnica. La guía académica plantea equipos de cinco integrantes. Queda por confirmar con el docente cómo aplica ese criterio al equipo actual.
+Las evidencias de cada criterio, el estado de las issues y los PR por integrante están en el [backlog](docs/backlog.md#evidencias-de-la-entrega). El [guion de la presentación](docs/presentacion.md) ordena la demo.
+
+**Equipo.** Jorge (`Jorge-solis04`) y Fer (`FerGParra02`). Los aportes al código, los PR sustantivos y las revisiones técnicas de cada quien están en [Contribuciones por integrante](docs/backlog.md#contribuciones-por-integrante). La guía académica plantea equipos de cinco integrantes. Queda por confirmar con el docente cómo aplica ese criterio al equipo actual.
 
 Fuente académica · *Cómputo en la Nube – Proyectos*, pp. 2–5 (requisitos generales), p. 9 (CaféClick) y p. 17 (evaluación).
 
 ## Documentación y seguimiento
 
-- [Contrato inicial de la API](docs/api.md)
-- [Backlog por semana](docs/backlog.md)
+- [Arquitectura](docs/architecture.md)
+- [Contrato de la API](docs/api.md)
+- [Backlog, contribuciones y evidencias](docs/backlog.md)
+- [Guion de la presentación y recorrido de la demo](docs/presentacion.md)
 - [Guía de integración y despliegue](CafeClick-guia-de-despliegue.md)
 - [Issues de GitHub](https://github.com/Jorge-solis04/CafeClick/issues)
