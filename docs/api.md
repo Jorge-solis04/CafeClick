@@ -28,7 +28,7 @@ Para iniciar sesión, envía el correo y la contraseña de una cuenta de demo. L
 { "email": "cliente@cafeclick.test", "password": "<contraseña-de-demo>" }
 ```
 
-La respuesta incluye el token, su vencimiento y el usuario. El token vence 8 horas después de iniciar sesión. La web lo guarda y lo envía en `Authorization: Bearer <token>`.
+La respuesta incluye el token, su vencimiento y el usuario. El token vence 8 horas después de iniciar sesión para los clientes y 12 horas para cocina, que cubre un turno completo. La sesión no se renueva con el uso. La web lo guarda y lo envía en `Authorization: Bearer <token>`.
 
 ```json
 {
@@ -41,6 +41,8 @@ La respuesta incluye el token, su vencimiento y el usuario. El token vence 8 hor
 El rol es `customer` (cliente) o `kitchen` (cocina). `GET /api/auth/session` devuelve el mismo `user` y sirve para comprobar al abrir la web si el token guardado sigue vigente. `POST /api/auth/logout` revoca el token. Las respuestas de sesión llevan `Cache-Control: no-store`.
 
 Si el correo no existe, la contraseña es incorrecta o supera 72 bytes, la API responde `401` con el código `invalid_credentials` y el mensaje "Credenciales inválidas.", sin indicar cuál dato falló. La API guarda solo el hash SHA-256 del token, así que una copia de la base de datos no permite usar las sesiones.
+
+Si cambia la contraseña o el rol de una cuenta, la API cierra todas sus sesiones: los tokens anteriores responden `401` con `session_expired`. Las sesiones vencidas de todos los usuarios se borran al arrancar la API y después cada hora.
 
 ## Catálogo
 

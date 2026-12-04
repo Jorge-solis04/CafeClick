@@ -35,5 +35,9 @@ const accounts: DemoAccount[] = [
   },
 ]
 
-await seedDemoAccounts(connectionString, accounts)
-console.log(`Demo accounts ready: ${accounts.map((account) => `${account.email} (${account.role})`).join(', ')}`)
+const result = await seedDemoAccounts(connectionString, accounts)
+const describe = (emails: string[]) => (emails.length ? emails.join(', ') : 'none')
+
+console.log(`Demo accounts created: ${describe(result.created)}`)
+console.log(`Demo accounts updated, sessions closed: ${describe(result.updated)}`)
+console.log(`Demo accounts unchanged: ${describe(result.unchanged)}`)

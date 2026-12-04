@@ -26,6 +26,15 @@ export function createAuthRepository(database: NodePgDatabase) {
         .where(and(eq(sessions.userId, userId), lte(sessions.expiresAt, now)))
     },
 
+    async deleteAllExpiredSessions(now: Date) {
+      const removed = await database
+        .delete(sessions)
+        .where(lte(sessions.expiresAt, now))
+        .returning({ id: sessions.id })
+
+      return removed.length
+    },
+
     async insertSession(tokenHash: string, userId: number, expiresAt: Date) {
       await database.insert(sessions).values({ tokenHash, userId, expiresAt })
     },

@@ -5,6 +5,8 @@ import express from 'express'
 import { Client } from 'pg'
 import { createApp } from '../src/app.js'
 import { getSessionUser, requireRole, requireSession } from '../src/auth/middleware.js'
+import { sessionLifetimeMsByRole } from '../src/auth/service.js'
+import { deleteExpiredSessions } from '../src/auth/sessionCleanup.js'
 import { createDatabasePool } from '../src/database/pool.js'
 import { seedDemoAccounts } from '../src/database/seeds.js'
 import { createCleanupStack, createMigratedDatabase, fetchWithTimeout, startTestServer } from './helpers.js'
@@ -40,6 +42,8 @@ async function startAuthApp(context: TestContext, adminUrl: string) {
   deferCleanup(() => client.end())
 
   return {
+    testUrl,
+    database,
     baseUrl: await startTestServer(context, app),
     kitchenOnlyUrl: `${await startTestServer(context, kitchenOnlyApp)}/kitchen-only`,
     client,
@@ -176,4 +180,95 @@ test('kitchen routes reject customers and accept kitchen staff', async (context)
   const asKitchen = await authorizedGet(kitchenOnlyUrl, kitchenSession.token)
   assert.equal(asKitchen.status, 200)
   assert.deepEqual(await asKitchen.json(), { role: 'kitchen' })
+})
+
+test('sessions last 8 hours for customers and 12 hours for kitchen staff', async (context) => {
+  if (!databaseUrl) {
+    context.skip('Set TEST_DATABASE_URL to a local PostgreSQL instance')
+    return
+  }
+
+  const { baseUrl } = await startAuthApp(context, databaseUrl)
+  const toleranceMs = 60 * 1000
+
+  for (const account of [customer, kitchen]) {
+    const before = Date.now()
+    const session = await (await login(baseUrl, account)).json() as LoginResponse
+    const lifetime = Date.parse(session.expiresAt) - before
+
+    assert.ok(Math.abs(lifetime - sessionLifetimeMsByRole[account.role]) < toleranceMs, `${account.role}: ${lifetime} ms`)
+  }
+
+  assert.equal(sessionLifetimeMsByRole.customer, 8 * 60 * 60 * 1000)
+  assert.equal(sessionLifetimeMsByRole.kitchen, 12 * 60 * 60 * 1000)
+})
+
+test('changing a password closes that account\'s sessions, and rerunning the same seed keeps them', async (context) => {
+  if (!databaseUrl) {
+    context.skip('Set TEST_DATABASE_URL to a local PostgreSQL instance')
+    return
+  }
+
+  const { baseUrl, testUrl } = await startAuthApp(context, databaseUrl)
+  const sessionUrl = `${baseUrl}/api/auth/session`
+  const customerSession = await (await login(baseUrl, customer)).json() as LoginResponse
+  const kitchenSession = await (await login(baseUrl, kitchen)).json() as LoginResponse
+
+  const rerun = await seedDemoAccounts(testUrl, [customer, kitchen])
+  assert.deepEqual(rerun, { created: [], updated: [], unchanged: [customer.email, kitchen.email] })
+  assert.equal((await authorizedGet(sessionUrl, customerSession.token)).status, 200)
+  assert.equal((await authorizedGet(sessionUrl, kitchenSession.token)).status, 200)
+
+  const changed = await seedDemoAccounts(testUrl, [{ ...customer, password: 'a-new-password' }, kitchen])
+  assert.deepEqual(changed, { created: [], updated: [customer.email], unchanged: [kitchen.email] })
+
+  const revoked = await authorizedGet(sessionUrl, customerSession.token)
+  assert.equal(revoked.status, 401)
+  assert.equal((await revoked.json() as { error: { code: string } }).error.code, 'session_expired')
+  assert.equal((await authorizedGet(sessionUrl, kitchenSession.token)).status, 200)
+
+  assert.equal((await login(baseUrl, customer)).status, 401)
+  assert.equal((await login(baseUrl, { ...customer, password: 'a-new-password' })).status, 200)
+})
+
+test('changing an account\'s role also closes its sessions', async (context) => {
+  if (!databaseUrl) {
+    context.skip('Set TEST_DATABASE_URL to a local PostgreSQL instance')
+    return
+  }
+
+  const { baseUrl, testUrl } = await startAuthApp(context, databaseUrl)
+  const session = await (await login(baseUrl, customer)).json() as LoginResponse
+
+  const result = await seedDemoAccounts(testUrl, [{ ...customer, role: 'kitchen' }])
+  assert.deepEqual(result.updated, [customer.email])
+  assert.equal((await authorizedGet(`${baseUrl}/api/auth/session`, session.token)).status, 401)
+})
+
+test('the cleanup removes expired sessions of every user and keeps valid ones', async (context) => {
+  if (!databaseUrl) {
+    context.skip('Set TEST_DATABASE_URL to a local PostgreSQL instance')
+    return
+  }
+
+  const { baseUrl, client, database } = await startAuthApp(context, databaseUrl)
+  const sessionUrl = `${baseUrl}/api/auth/session`
+
+  await login(baseUrl, customer)
+  await login(baseUrl, customer)
+  const kitchenSession = await (await login(baseUrl, kitchen)).json() as LoginResponse
+
+  await client.query(`
+    UPDATE sessions SET expires_at = now() - interval '1 minute'
+    WHERE user_id = (SELECT id FROM users WHERE email = $1)
+  `, [customer.email])
+
+  assert.equal(await deleteExpiredSessions(database), 2)
+  assert.equal(await deleteExpiredSessions(database), 0)
+
+  const { rows } = await client.query<{ email: string }>(
+    'SELECT users.email FROM sessions JOIN users ON users.id = sessions.user_id',
+  )
+  assert.deepEqual(rows, [{ email: kitchen.email }])
+  assert.equal((await authorizedGet(sessionUrl, kitchenSession.token)).status, 200)
 })

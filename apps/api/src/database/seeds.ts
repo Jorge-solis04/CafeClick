@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Client } from 'pg'
-import { hashPassword } from '../auth/password.js'
+import { hashPassword, verifyPassword } from '../auth/password.js'
 
 export type DemoAccount = {
   email: string
@@ -37,20 +37,49 @@ export async function seedCatalog(connectionString: string, seedsFolder: string)
   return seedFiles
 }
 
-export async function seedDemoAccounts(connectionString: string, accounts: DemoAccount[]) {
-  const accountRows = await Promise.all(accounts.map(async (account) => ({
-    email: account.email.trim().toLowerCase(),
-    passwordHash: await hashPassword(account.password),
-    role: account.role,
-  })))
+export type SeedAccountsResult = {
+  created: string[]
+  updated: string[]
+  unchanged: string[]
+}
+
+// Render runs this seed every time the API starts. Only a real change of password or role rewrites
+// the account and closes its sessions, so a restart doesn't sign everyone out.
+export async function seedDemoAccounts(connectionString: string, accounts: DemoAccount[]): Promise<SeedAccountsResult> {
+  const result: SeedAccountsResult = { created: [], updated: [], unchanged: [] }
 
   await withTransaction(connectionString, async (client) => {
-    for (const account of accountRows) {
-      await client.query(`
-        INSERT INTO users (email, password_hash, role)
-        VALUES ($1, $2, $3)
-        ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, role = EXCLUDED.role
-      `, [account.email, account.passwordHash, account.role])
+    for (const account of accounts) {
+      const email = account.email.trim().toLowerCase()
+      const { rows } = await client.query<{ id: number, password_hash: string, role: string }>(
+        'SELECT id, password_hash, role FROM users WHERE email = $1 FOR UPDATE',
+        [email],
+      )
+      const existing = rows[0]
+
+      if (!existing) {
+        await client.query(
+          'INSERT INTO users (email, password_hash, role) VALUES ($1, $2, $3)',
+          [email, await hashPassword(account.password), account.role],
+        )
+        result.created.push(email)
+        continue
+      }
+
+      if (existing.role === account.role && await verifyPassword(account.password, existing.password_hash)) {
+        result.unchanged.push(email)
+        continue
+      }
+
+      await client.query(
+        'UPDATE users SET password_hash = $2, role = $3 WHERE id = $1',
+        [existing.id, await hashPassword(account.password), account.role],
+      )
+      // Tokens issued under the old password or role must stop working right away.
+      await client.query('DELETE FROM sessions WHERE user_id = $1', [existing.id])
+      result.updated.push(email)
     }
   })
+
+  return result
 }

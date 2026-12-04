@@ -35,7 +35,7 @@ Un PR «a `develop`» integra el trabajo de la issue. La columna «En `main`» i
 
 Además del backlog, Jorge integró mejoras de interfaz en [#44](https://github.com/Jorge-solis04/CafeClick/pull/44) (rediseño del menú, carrito e historial) y el historial de cocina (`/cocina/historial` y `GET /api/orders/history`), liberados en [#45](https://github.com/Jorge-solis04/CafeClick/pull/45).
 
-La issue [#33](https://github.com/Jorge-solis04/CafeClick/issues/33), *Ajustar el ciclo de vida de las sesiones*, queda fuera del MVP y sin responsable.
+La issue [#33](https://github.com/Jorge-solis04/CafeClick/issues/33), *Ajustar el ciclo de vida de las sesiones*, salió de la revisión de CC-07. Fer la resolvió: cambiar la contraseña o el rol cierra las sesiones de la cuenta, las sesiones vencidas se limpian cada hora y cocina tiene sesiones de 12 horas.
 
 ## Contribuciones por integrante
 
