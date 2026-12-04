@@ -88,7 +88,7 @@ DEMO_CUSTOMER_PASSWORD='elige-una-contraseña' DEMO_KITCHEN_PASSWORD='elige-otra
 
 `db:seed` ejecuta en orden los archivos SQL de `database/seeds/` dentro de una transacción. El nombre de cada producto es único en PostgreSQL y el seed omite los que ya existen, por lo que se puede repetir. Si `DATABASE_DIR` está definida, usa `seeds/` dentro de esa ruta.
 
-`db:seed:accounts` crea o actualiza las cuentas `cliente@cafeclick.test` (rol cliente) y `cocina@cafeclick.test` (rol cocina). Las contraseñas no se versionan: se leen de `DEMO_CUSTOMER_PASSWORD` y `DEMO_KITCHEN_PASSWORD`, deben tener entre 8 caracteres y 72 bytes y se guardan con hash bcrypt. `DEMO_CUSTOMER_EMAIL` y `DEMO_KITCHEN_EMAIL` permiten cambiar los correos. Al volver a ejecutarlo, se reemplaza la contraseña de cada cuenta.
+`db:seed:accounts` crea o actualiza las cuentas `cliente@cafeclick.test` (rol cliente) y `cocina@cafeclick.test` (rol cocina). Las contraseñas no se versionan: se leen de `DEMO_CUSTOMER_PASSWORD` y `DEMO_KITCHEN_PASSWORD`, deben tener entre 8 caracteres y 72 bytes y se guardan con hash bcrypt. `DEMO_CUSTOMER_EMAIL` y `DEMO_KITCHEN_EMAIL` permiten cambiar los correos. Al volver a ejecutarlo con la misma contraseña y rol, la cuenta no cambia y sus sesiones siguen abiertas. Si cambia la contraseña o el rol, se reemplazan y se cierran todas las sesiones de esa cuenta. El comando indica qué cuentas creó, cuáles actualizó y cuáles dejó igual.
 
 Dentro de Docker Compose, el servicio `api` no recibe las contraseñas de demo, así que se pasan al ejecutar el seed:
 
@@ -98,7 +98,7 @@ docker compose exec -e DEMO_CUSTOMER_PASSWORD='elige-una-contraseña' -e DEMO_KI
   api node dist/database/seed-accounts.js
 ```
 
-En Render, el contenedor corre los seeds al arrancar, después de las migraciones, porque `render.yaml` define `SEED_ON_START=true`. El catálogo se carga siempre. Las cuentas de demo solo se crean si `DEMO_CUSTOMER_PASSWORD` y `DEMO_KITCHEN_PASSWORD` están definidas en el panel de Render; si faltan, el arranque las omite y lo indica en el log. Como ambos seeds se pueden repetir, cada arranque deja las contraseñas con el valor actual de esas variables: para reiniciar las cuentas, cambia las variables o vuelve a desplegar.
+En Render, el contenedor corre los seeds al arrancar, después de las migraciones, porque `render.yaml` define `SEED_ON_START=true`. El catálogo se carga siempre. Las cuentas de demo solo se crean si `DEMO_CUSTOMER_PASSWORD` y `DEMO_KITCHEN_PASSWORD` están definidas en el panel de Render; si faltan, el arranque las omite y lo indica en el log. Como ambos seeds se pueden repetir, cada arranque deja las contraseñas con el valor actual de esas variables. Un arranque con las mismas contraseñas no cierra las sesiones abiertas; para reiniciar una cuenta, cambia su variable y vuelve a desplegar.
 
 Si prefieres ejecutarlos desde tu máquina, usa la URL externa de PostgreSQL, que exige TLS. Compila antes, porque los seeds usan `dist/`. La variable definida en el comando tiene prioridad sobre el `.env` local:
 
@@ -111,9 +111,9 @@ DATABASE_URL='<url-externa-de-render>?sslmode=require' DEMO_CUSTOMER_PASSWORD='.
 
 ### Credenciales de demo e inicio de sesión
 
-Las contraseñas de demo no se guardan en el repositorio ni en los issues. Quien ejecuta `db:seed:accounts` en un ambiente elige las contraseñas y las comparte con el equipo por un canal privado. Para la presentación, conviene sembrar en Render contraseñas distintas de las locales. Si una contraseña se filtra, basta con volver a ejecutar el seed con otra; la anterior deja de funcionar, aunque las sesiones abiertas siguen vigentes hasta que expiran.
+Las contraseñas de demo no se guardan en el repositorio ni en los issues. Quien ejecuta `db:seed:accounts` en un ambiente elige las contraseñas y las comparte con el equipo por un canal privado. Para la presentación, conviene sembrar en Render contraseñas distintas de las locales. Si una contraseña se filtra, basta con volver a ejecutar el seed con otra: la anterior deja de funcionar y las sesiones abiertas de esa cuenta se cierran.
 
-Con las cuentas sembradas, inicia sesión con `POST /api/auth/login`. La respuesta incluye un token que vence en 8 horas y que las rutas privadas reciben en `Authorization: Bearer <token>`:
+Con las cuentas sembradas, inicia sesión con `POST /api/auth/login`. La respuesta incluye un token que vence en 8 horas para clientes y en 12 para cocina, y que las rutas privadas reciben en `Authorization: Bearer <token>`:
 
 ```bash
 curl -X POST http://localhost:3001/api/auth/login \
@@ -149,7 +149,7 @@ Sin `TEST_DATABASE_URL`, las pruebas que necesitan PostgreSQL se omiten y el res
 | --- | --- |
 | `apps/api/test/migrations.test.ts` | Restricciones del esquema y migraciones que se pueden repetir |
 | `apps/api/test/catalog.test.ts` | `/api/health`, `/api/products` y los dos seeds |
-| `apps/api/test/auth.test.ts` | Inicio de sesión, sesiones expiradas o revocadas y acceso por rol |
+| `apps/api/test/auth.test.ts` | Inicio de sesión, duración por rol, sesiones expiradas o revocadas, cierre de sesiones al cambiar la contraseña, limpieza de sesiones vencidas y acceso por rol |
 | `apps/api/test/orders.test.ts` | Precios del servidor, precios históricos, listado propio, roles, secuencia de estados, historial y concurrencia |
 | `apps/api/test/orders-sse.test.ts` | Tickets de un solo uso, eventos después del commit y aislamiento entre clientes |
 | `apps/web/test/*.test.ts` | Carrito, progreso de estados, tiempo de espera, historial agrupado por día y «Volver a pedir» |

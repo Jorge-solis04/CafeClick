@@ -2,9 +2,15 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { exceedsPasswordByteLimit, hashPassword, verifyPassword } from './password.js'
 import { createAuthRepository } from './repository.js'
-import type { LoginSession, SessionUser } from './types.js'
+import type { LoginSession, SessionUser, UserRole } from './types.js'
 
-export const sessionLifetimeMs = 8 * 60 * 60 * 1000
+const hourMs = 60 * 60 * 1000
+
+// Kitchen shifts run longer than a customer's visit, so their sessions last a full shift.
+export const sessionLifetimeMsByRole: Record<UserRole, number> = {
+  customer: 8 * hourMs,
+  kitchen: 12 * hourMs,
+}
 
 const sessionTokenBytes = 32
 const sessionTokenPattern = /^[A-Za-z0-9_-]{43}$/
@@ -49,7 +55,7 @@ export function createAuthService(database: NodePgDatabase) {
       }
 
       const token = randomBytes(sessionTokenBytes).toString('base64url')
-      const expiresAt = new Date(now.getTime() + sessionLifetimeMs)
+      const expiresAt = new Date(now.getTime() + sessionLifetimeMsByRole[account.role])
 
       await repo.deleteExpiredSessions(account.id, now)
       await repo.insertSession(hashSessionToken(token), account.id, expiresAt)

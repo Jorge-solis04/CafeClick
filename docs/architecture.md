@@ -105,7 +105,7 @@ sequenceDiagram
   W->>A: POST /api/auth/login (correo y contraseña)
   A->>D: Buscar usuario y comparar con bcrypt
   A->>A: Generar token aleatorio de 32 bytes
-  A->>D: Guardar SHA-256 del token, vence en 8 h
+  A->>D: Guardar SHA-256 del token, vence en 8 h (cliente) o 12 h (cocina)
   A-->>W: token, expiresAt y user (id, email, role)
   W->>A: GET /api/orders con Authorization: Bearer token
   A->>D: Buscar sesión vigente por el hash
@@ -114,6 +114,7 @@ sequenceDiagram
 
 - Las contraseñas se guardan con **bcrypt**. Un correo inexistente y una contraseña incorrecta reciben la misma respuesta `401`, y la comparación tarda lo mismo en ambos casos.
 - La base guarda solo el **hash SHA-256** del token. Una copia de la base no permite usar las sesiones.
+- Cambiar la contraseña o el rol de una cuenta cierra todas sus sesiones. Las sesiones vencidas de todos los usuarios se borran al arrancar la API y cada hora.
 - `requireSession` responde `401` sin sesión válida y `requireRole` responde `403` si el rol no corresponde. La web también revisa el rol en cada página, pero la protección real está en la API.
 
 ## Ciclo de un pedido
